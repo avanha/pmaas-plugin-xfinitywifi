@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -21,6 +22,7 @@ import (
 // Xfinity portal.  It keeps track of the current status and the most recent probe and login attempts.  All
 // accessible state is guarded by a mutex so that it can be safely read from HTTP request goroutines.
 type Worker struct {
+	log                  *slog.Logger
 	pluginConfig         config.PluginConfig
 	statsTracker         common.StatsTracker
 	mu                   sync.Mutex
@@ -38,8 +40,8 @@ type Worker struct {
 	lastLogin            *data.LoginAttempt
 }
 
-func NewWorker(pluginConfig config.PluginConfig, statsTracker common.StatsTracker) *Worker {
-	return &Worker{pluginConfig: pluginConfig, statsTracker: statsTracker}
+func NewWorker(log *slog.Logger, pluginConfig config.PluginConfig, statsTracker common.StatsTracker) *Worker {
+	return &Worker{log: log, pluginConfig: pluginConfig, statsTracker: statsTracker}
 }
 
 // Run makes periodic connectivity checks until the context is cancelled.
@@ -67,7 +69,7 @@ func (w *Worker) Run(ctx context.Context) {
 func (w *Worker) checkAndReauth() {
 	if !w.checkConnectivity() {
 		//w.handleReauth()
-		fmt.Printf("%T Connectivity appear down\n", w)
+		w.log.Debug("connectivity appear down")
 	}
 }
 
@@ -115,7 +117,7 @@ func (w *Worker) checkConnectivity() bool {
 		err = resp.Body.Close()
 
 		if err != nil {
-			fmt.Printf("Error closing connection: %v\n", err)
+			w.log.Error("error closing connection", "error", err)
 		}
 
 		result.StatusCode = resp.StatusCode
@@ -147,7 +149,7 @@ func (w *Worker) recordProbeAttempt(attempt *data.ProbeAttempt, connected, capti
 	_, err := w.statsTracker.TrackProbeAttempt(attempt, connected, captivePortal)
 
 	if err != nil {
-		fmt.Println("Error updating stats: ", err)
+		w.log.Error("error updating stats", "error", err)
 	}
 }
 
@@ -212,7 +214,7 @@ func (w *Worker) handleReauth() {
 
 	err = authResp.Body.Close()
 	if err != nil {
-		fmt.Printf("Error closing connection: %v\n", err)
+		w.log.Error("error closing connection", "error", err)
 	}
 
 	// Step 4: Verify connection recovery.
