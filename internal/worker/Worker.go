@@ -44,7 +44,7 @@ func NewWorker(log *slog.Logger, pluginConfig config.PluginConfig, statsTracker 
 	return &Worker{log: log, pluginConfig: pluginConfig, statsTracker: statsTracker}
 }
 
-// Run makes periodic connectivity checks until the context is cancelled.
+// Run makes periodic connectivity checks until the context is canceled.
 func (w *Worker) Run(ctx context.Context) {
 	w.running = true
 	// Run an immediate check on startup.
